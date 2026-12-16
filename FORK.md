@@ -17,7 +17,15 @@ them (`internal/langserver/handlers/complete.go`).
 2. **Debounced job chain:** a keystroke re-parses the edited file only; the
    full module decode (and the variables decode, for `.tf` edits) runs once,
    300 ms after typing pauses (`internal/debounce`).
-3. **Schema generator filter:** `TFLS_SCHEMA_PROVIDERS="hashicorp/aws,..."`
+3. **Merged schema cached per module:** merging the core schema with every
+   provider schema (aws alone ~1,500 resource types) ran on every completion
+   (~9 ms and most of the garbage). It is rebuilt only after a non-parse job
+   finishes (`internal/generation`), never while typing.
+4. **Module record copies share reference lists:** every state update
+   deep-copied all reference targets and origins of the module (3 updates
+   per keystroke, ~8 MB of garbage); they are only ever replaced whole, so
+   copies now share them.
+5. **Schema generator filter:** `TFLS_SCHEMA_PROVIDERS="hashicorp/aws,..."`
    limits `go generate ./internal/schemas` to the providers you use instead
    of every official and partner provider (hundreds of provider binaries).
 
@@ -26,10 +34,12 @@ them (`internal/langserver/handlers/complete.go`).
 Linux, 531-file repository open, a keystroke every 80 ms, completion 10 ms
 after each, LSP client driving the server like an editor:
 
-| | per keystroke p50 / p95 | CPU while typing |
-|---|---|---|
-| upstream 0.39.1 | 148 / 161 ms | 181 % of a core |
-| this fork | 7.8 / 14 ms | 24 % of a core (+0.3 s per pause) |
+| | per keystroke p50 / p95 | CPU while typing | peak memory |
+|---|---|---|---|
+| upstream 0.39.1 | 148 / 161 ms | 181 % of a core | 530 MB |
+| this fork | 1.7 / 2.0 ms | 5–6 % of a core | 390 MB |
+
+200 keystrokes, 3 runs; garbage per keystroke ~8.4 MB -> ~5.3 MB.
 
 Same completions as upstream for block types, `var.` / `local.`, resource
 references and provider fields, a new declaration appears after a pause,

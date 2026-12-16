@@ -53,11 +53,15 @@ func (m *ModuleRecord) Copy() *ModuleRecord {
 
 		PreloadEmbeddedSchemaState: m.PreloadEmbeddedSchemaState,
 
-		RefTargets:      m.RefTargets.Copy(),
+		// KEY: shared, not deep-copied. Every write replaces these slices
+		// whole (UpdateReferenceTargets/Origins), nothing edits them in
+		// place, so a copy can point at the same ones. Deep-copying them made
+		// each keystroke's 3 record updates allocate ~8 MB of garbage.
+		RefTargets:      m.RefTargets,
 		RefTargetsErr:   m.RefTargetsErr,
 		RefTargetsState: m.RefTargetsState,
 
-		RefOrigins:      m.RefOrigins.Copy(),
+		RefOrigins:      m.RefOrigins,
 		RefOriginsErr:   m.RefOriginsErr,
 		RefOriginsState: m.RefOriginsState,
 
