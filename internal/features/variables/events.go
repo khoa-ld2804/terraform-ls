@@ -4,7 +4,10 @@
 package variables
 
 import (
+	"time"
+
 	"context"
+	"github.com/hashicorp/terraform-ls/internal/debounce"
 	"os"
 	"path/filepath"
 
@@ -65,8 +68,22 @@ func (f *VariablesFeature) didChange(ctx context.Context, dir document.DirHandle
 		return job.IDs{}, nil
 	}
 
-	return f.decodeVariable(ctx, dir, true)
+	// KEY: editing a .tfvars file needs its parse now (completion there);
+	// a .tf edit only invalidates variable references/validation, which can
+	// wait until typing pauses.
+	if lsctx.DocumentContext(ctx).LanguageID == "terraform-vars" {
+		return f.decodeVariable(ctx, dir, true)
+	}
+	keep := context.WithoutCancel(ctx)
+	decodeVarsAfterTyping.Do(dir.Path(), func() {
+		if _, err := f.decodeVariable(keep, dir, true); err != nil {
+			f.logger.Printf("variables decode of %q after typing failed: %s", dir.URI, err)
+		}
+	})
+	return job.IDs{}, nil
 }
+
+var decodeVarsAfterTyping = debounce.New(300 * time.Millisecond)
 
 func (f *VariablesFeature) didChangeWatched(ctx context.Context, rawPath string, changeType protocol.FileChangeType, isDir bool) (job.IDs, error) {
 	ids := make(job.IDs, 0)

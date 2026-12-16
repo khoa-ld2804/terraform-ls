@@ -4,8 +4,11 @@
 package modules
 
 import (
+	"time"
+
 	"context"
 	"errors"
+	"github.com/hashicorp/terraform-ls/internal/debounce"
 	"os"
 	"path/filepath"
 
@@ -73,8 +76,33 @@ func (f *ModulesFeature) didChange(ctx context.Context, dir document.DirHandle) 
 		return job.IDs{}, nil
 	}
 
-	return f.decodeModule(ctx, dir, true, true)
+	// KEY: a keystroke only needs the edited file reparsed (completion reads
+	// its AST). Metadata, schema, references, validation and the registry
+	// lookup run once when typing pauses instead of 12 jobs per keystroke
+	// that the next keystroke makes stale anyway.
+	parseId, err := f.stateStore.JobStore.EnqueueJob(ctx, job.Job{
+		Dir: dir,
+		Func: func(ctx context.Context) error {
+			return jobs.ParseModuleConfiguration(ctx, f.fs, f.Store, dir.Path())
+		},
+		Type:        op.OpTypeParseModuleConfiguration.String(),
+		IgnoreState: true,
+	})
+	if err != nil {
+		return job.IDs{}, err
+	}
+	// The request context ends with the notification; keep its values only.
+	keep := context.WithoutCancel(ctx)
+	decodeAfterTyping.Do(dir.Path(), func() {
+		if _, err := f.decodeModule(keep, dir, true, true); err != nil {
+			f.logger.Printf("decode of %q after typing failed: %s", dir.URI, err)
+		}
+	})
+	return job.IDs{parseId}, nil
 }
+
+// decodeAfterTyping runs the full module decode once edits to a folder pause.
+var decodeAfterTyping = debounce.New(300 * time.Millisecond)
 
 func (f *ModulesFeature) didChangeWatched(ctx context.Context, rawPath string, changeType protocol.FileChangeType, isDir bool) (job.IDs, error) {
 	ids := make(job.IDs, 0)
