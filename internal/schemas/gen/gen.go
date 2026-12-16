@@ -7,8 +7,6 @@
 package main
 
 import (
-	"bytes"
-	"compress/gzip"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -22,6 +20,8 @@ import (
 	"syscall"
 	"text/template"
 	"time"
+
+	"github.com/hashicorp/terraform-ls/internal/schemas/schemabin"
 
 	"github.com/hashicorp/go-version"
 	hcinstall "github.com/hashicorp/hc-install"
@@ -385,34 +385,27 @@ func schemaForProvider(ctx context.Context, client registry.Client, input Inputs
 		return nil, fmt.Errorf("unable to create data dir: %w", err)
 	}
 
-	f, err := os.Create(filepath.Join(dataDir, "schema.json.gz"))
-	if err != nil {
-		return nil, fmt.Errorf("failed to create schema file: %w", err)
+	pSchema, ok := ps.Schemas[input.Provider.Addr.String()]
+	if !ok {
+		return nil, fmt.Errorf("%s: missing from terraform's schema output", input.Provider.Addr.ForDisplay())
 	}
-	var rawJson bytes.Buffer
-	err = json.NewEncoder(&rawJson).Encode(ps)
+	rawJson, err := json.Marshal(pSchema)
+	if err != nil {
+		return nil, fmt.Errorf("failed to encode schema as JSON: %w", err)
+	}
+	data, err := schemabin.Encode(pSchema)
 	if err != nil {
 		return nil, fmt.Errorf("failed to encode schema file: %w", err)
 	}
-	gzw := gzip.NewWriter(f)
-	_, err = gzw.Write(rawJson.Bytes())
+	err = os.WriteFile(filepath.Join(dataDir, "schema.bin"), data, 0o644)
 	if err != nil {
-		return nil, fmt.Errorf("failed to write compressed file: %w", err)
-	}
-	err = gzw.Close()
-	if err != nil {
-		return nil, fmt.Errorf("failed to close compressed file: %w", err)
-	}
-
-	fi, err := f.Stat()
-	if err != nil {
-		return nil, fmt.Errorf("failed to check schema file: %w", err)
+		return nil, fmt.Errorf("failed to write schema file: %w", err)
 	}
 
 	return &Outputs{
 		Version:         pVersion.String(),
-		RawSize:         rawJson.Len(),
-		CompressedSize:  fi.Size(),
+		RawSize:         len(rawJson),
+		CompressedSize:  int64(len(data)),
 		InitElapsedTime: initElapsed,
 	}, nil
 }

@@ -4,7 +4,6 @@
 package schemas
 
 import (
-	"compress/gzip"
 	"embed"
 	"errors"
 	"fmt"
@@ -20,7 +19,7 @@ import (
 var FS embed.FS
 
 type ProviderSchema struct {
-	File    io.Reader
+	File    io.ReaderAt
 	Version *version.Version
 }
 
@@ -49,7 +48,7 @@ func FindProviderSchemaFile(filesystem fs.ReadDirFS, pAddr tfaddr.Provider) (*Pr
 
 	rawVersion := entries[0].Name()
 
-	filePath := path.Join(providerPath, rawVersion, "schema.json.gz")
+	filePath := path.Join(providerPath, rawVersion, "schema.bin")
 	file, err := filesystem.Open(filePath)
 	if err != nil {
 		return nil, err
@@ -60,13 +59,15 @@ func FindProviderSchemaFile(filesystem fs.ReadDirFS, pAddr tfaddr.Provider) (*Pr
 		return nil, err
 	}
 
-	gzipReader, err := gzip.NewReader(file)
-	if err != nil {
-		return nil, err
+	// KEY: random access, so a type's schema is read only when it is used;
+	// embedded files and in-memory test files both support it.
+	r, ok := file.(io.ReaderAt)
+	if !ok {
+		return nil, fmt.Errorf("%s: file does not support random access", filePath)
 	}
 
 	return &ProviderSchema{
-		File:    gzipReader,
+		File:    r,
 		Version: version,
 	}, nil
 }

@@ -4,9 +4,8 @@
 package decoder_test
 
 import (
-	"bytes"
-	"compress/gzip"
 	"context"
+	"encoding/json"
 	"io"
 	"io/fs"
 	"log"
@@ -15,6 +14,9 @@ import (
 	"sync"
 	"testing"
 	"testing/fstest"
+
+	tfjson "github.com/hashicorp/terraform-json"
+	"github.com/hashicorp/terraform-ls/internal/schemas/schemabin"
 
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/hcl-lang/decoder"
@@ -72,8 +74,8 @@ func TestDecoder_CodeLensesForFile_concurrencyBug(t *testing.T) {
 		dataDir + "/terraform.io/builtin":                 &fstest.MapFile{Mode: fs.ModeDir},
 		dataDir + "/terraform.io/builtin/terraform":       &fstest.MapFile{Mode: fs.ModeDir},
 		dataDir + "/terraform.io/builtin/terraform/1.0.0": &fstest.MapFile{Mode: fs.ModeDir},
-		dataDir + "/terraform.io/builtin/terraform/1.0.0/schema.json.gz": &fstest.MapFile{
-			Data: gzipCompressBytes(t, []byte(tfSchemaJSON)),
+		dataDir + "/terraform.io/builtin/terraform/1.0.0/schema.bin": &fstest.MapFile{
+			Data: schemaFile(t, []byte(tfSchemaJSON)),
 		},
 	}
 
@@ -120,18 +122,22 @@ func TestDecoder_CodeLensesForFile_concurrencyBug(t *testing.T) {
 	wg.Wait()
 }
 
-func gzipCompressBytes(t *testing.T, b []byte) []byte {
-	var compressedBytes bytes.Buffer
-	gw := gzip.NewWriter(&compressedBytes)
-	_, err := gw.Write(b)
-	if err != nil {
+func schemaFile(t *testing.T, providerSchemasJSON []byte) []byte {
+	var ps tfjson.ProviderSchemas
+	if err := json.Unmarshal(providerSchemasJSON, &ps); err != nil {
 		t.Fatal(err)
 	}
-	err = gw.Close()
-	if err != nil {
-		t.Fatal(err)
+	if len(ps.Schemas) != 1 {
+		t.Fatalf("fixture has %d providers, want 1", len(ps.Schemas))
 	}
-	return compressedBytes.Bytes()
+	for _, s := range ps.Schemas {
+		b, err := schemabin.Encode(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	return nil
 }
 
 var tfSchemaJSON = `{

@@ -5,18 +5,17 @@ package state
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"log"
 	"sort"
 	"time"
 
+	"github.com/hashicorp/terraform-ls/internal/schemas/schemabin"
+
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-version"
-	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/hashicorp/terraform-ls/internal/schemas"
 	tfaddr "github.com/hashicorp/terraform-registry-address"
 	tfschema "github.com/hashicorp/terraform-schema/schema"
@@ -546,36 +545,19 @@ func PreloadSchemaForProviderAddr(ctx context.Context, pAddr tfaddr.Provider, fs
 			Key:   attribute.Key("ProviderAddress"),
 			Value: attribute.StringValue(pAddr.String()),
 		}))
-	b, err := io.ReadAll(pSchemaFile.File)
+	// KEY: reads only the index; each resource type is decoded the first
+	// time a configuration uses it (schemabin).
+	f, err := schemabin.Open(pSchemaFile.File)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "schema file not readable")
+		span.End()
 		return err
 	}
 	span.SetStatus(codes.Ok, "schema file read successfully")
 	span.End()
 
-	_, span = otel.Tracer(tracerName).Start(ctx, "decodeProviderSchemaData",
-		trace.WithAttributes(attribute.KeyValue{
-			Key:   attribute.Key("ProviderAddress"),
-			Value: attribute.StringValue(pAddr.String()),
-		}))
-	jsonSchemas := tfjson.ProviderSchemas{}
-	err = json.Unmarshal(b, &jsonSchemas)
-	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "schema file not decodable")
-		return err
-	}
-	span.SetStatus(codes.Ok, "schema data decoded successfully")
-	span.End()
-
-	ps, ok := jsonSchemas.Schemas[pAddr.String()]
-	if !ok {
-		return fmt.Errorf("%q: no schema found in file", pAddr)
-	}
-
-	pSchema := tfschema.ProviderSchemaFromJson(ps, pAddr)
+	pSchema := f.ProviderSchema(pAddr)
 	pSchema.SetProviderVersion(pAddr, pSchemaFile.Version)
 
 	_, span = otel.Tracer(tracerName).Start(ctx, "loadProviderSchemaDataIntoMemDb",

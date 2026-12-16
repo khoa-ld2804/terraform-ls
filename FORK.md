@@ -39,7 +39,14 @@ them (`internal/langserver/handlers/complete.go`).
    [terraform-schema fork](https://github.com/khoa-ld2804/terraform-schema/tree/lean-schema)
    skips those, and the schema store keeps the schema it is given instead
    of a deep copy.
-7. **Schema generator filter:** `TFLS_SCHEMA_PROVIDERS="hashicorp/aws,..."`
+7. **Provider schemas load per resource type:** `go generate` writes
+   `schema.bin` (`internal/schemas/schemabin`): an index of type names plus
+   one compressed binary blob per resource type, ~14x faster to decode than
+   JSON. Startup reads only the index; a type is decoded the first time a
+   configuration uses it (+1–3 ms on that type's first completion, +12 ms
+   for the largest). A 531-file repository uses 120 of 2,470 aws types.
+   Uses hcl-lang's on-first-use bodies (`BodySchema.Load`).
+8. **Schema generator filter:** `TFLS_SCHEMA_PROVIDERS="hashicorp/aws,..."`
    limits `go generate ./internal/schemas` to the providers you use instead
    of every official and partner provider (hundreds of provider binaries).
 
@@ -48,13 +55,13 @@ them (`internal/langserver/handlers/complete.go`).
 Linux, 531-file repository open, a keystroke every 80 ms, completion 10 ms
 after each, LSP client driving the server like an editor:
 
-| | per keystroke p50 / p95 | CPU while typing | peak memory |
+| | per keystroke p50 | CPU while typing | peak memory |
 |---|---|---|---|
-| upstream 0.39.1 | 148 / 161 ms | 181 % of a core | 530 MB |
-| this fork | 1.8 / 2.0 ms | 6 % of a core | 200 MB |
+| upstream 0.39.1 | 148 ms | 181 % of a core | 530 MB |
+| this fork | 1.7 ms | 6 % of a core | 51 MB |
 
-200 keystrokes, 3 runs. Live heap 161 -> 75 MB, garbage per keystroke
-~8.4 -> ~5.3 MB.
+200 keystrokes, 3 runs. Live heap 10 MB, garbage per keystroke ~5.3 MB
+(upstream ~8.4 MB). Opening the folder: 0.31 s CPU, 45 MB.
 
 Same completions as upstream for block types, `var.` / `local.`, resource
 references and provider fields, a new declaration appears after a pause,

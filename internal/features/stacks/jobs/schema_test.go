@@ -4,9 +4,8 @@
 package jobs
 
 import (
-	"bytes"
-	"compress/gzip"
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"log"
@@ -14,6 +13,9 @@ import (
 	"sync"
 	"testing"
 	"testing/fstest"
+
+	tfjson "github.com/hashicorp/terraform-json"
+	"github.com/hashicorp/terraform-ls/internal/schemas/schemabin"
 
 	"github.com/hashicorp/go-version"
 	lsctx "github.com/hashicorp/terraform-ls/internal/context"
@@ -39,8 +41,8 @@ func runTestPreloadEmbeddedSchema_basic(t *testing.T, tc struct {
 		dataDir + "/registry.terraform.io/hashicorp":              &fstest.MapFile{Mode: fs.ModeDir},
 		dataDir + "/registry.terraform.io/hashicorp/random":       &fstest.MapFile{Mode: fs.ModeDir},
 		dataDir + "/registry.terraform.io/hashicorp/random/1.0.0": &fstest.MapFile{Mode: fs.ModeDir},
-		dataDir + "/registry.terraform.io/hashicorp/random/1.0.0/schema.json.gz": &fstest.MapFile{
-			Data: gzipCompressBytes(t, []byte(randomSchemaJSON)),
+		dataDir + "/registry.terraform.io/hashicorp/random/1.0.0/schema.bin": &fstest.MapFile{
+			Data: schemaFile(t, []byte(randomSchemaJSON)),
 		},
 	}
 
@@ -186,8 +188,8 @@ func runTestPreloadEmbeddedSchema_idempotency(t *testing.T, tc struct {
 		dataDir + "/registry.terraform.io/hashicorp":              &fstest.MapFile{Mode: fs.ModeDir},
 		dataDir + "/registry.terraform.io/hashicorp/random":       &fstest.MapFile{Mode: fs.ModeDir},
 		dataDir + "/registry.terraform.io/hashicorp/random/1.0.0": &fstest.MapFile{Mode: fs.ModeDir},
-		dataDir + "/registry.terraform.io/hashicorp/random/1.0.0/schema.json.gz": &fstest.MapFile{
-			Data: gzipCompressBytes(t, []byte(randomSchemaJSON)),
+		dataDir + "/registry.terraform.io/hashicorp/random/1.0.0/schema.bin": &fstest.MapFile{
+			Data: schemaFile(t, []byte(randomSchemaJSON)),
 		},
 	}
 
@@ -274,8 +276,8 @@ func runTestPreloadEmbeddedSchema_raceCondition(t *testing.T, tc struct {
 		dataDir + "/registry.terraform.io/hashicorp":              &fstest.MapFile{Mode: fs.ModeDir},
 		dataDir + "/registry.terraform.io/hashicorp/random":       &fstest.MapFile{Mode: fs.ModeDir},
 		dataDir + "/registry.terraform.io/hashicorp/random/1.0.0": &fstest.MapFile{Mode: fs.ModeDir},
-		dataDir + "/registry.terraform.io/hashicorp/random/1.0.0/schema.json.gz": &fstest.MapFile{
-			Data: gzipCompressBytes(t, []byte(randomSchemaJSON)),
+		dataDir + "/registry.terraform.io/hashicorp/random/1.0.0/schema.bin": &fstest.MapFile{
+			Data: schemaFile(t, []byte(randomSchemaJSON)),
 		},
 	}
 
@@ -344,18 +346,22 @@ func runTestPreloadEmbeddedSchema_raceCondition(t *testing.T, tc struct {
 	wg.Wait()
 }
 
-func gzipCompressBytes(t *testing.T, b []byte) []byte {
-	var compressedBytes bytes.Buffer
-	gw := gzip.NewWriter(&compressedBytes)
-	_, err := gw.Write(b)
-	if err != nil {
+func schemaFile(t *testing.T, providerSchemasJSON []byte) []byte {
+	var ps tfjson.ProviderSchemas
+	if err := json.Unmarshal(providerSchemasJSON, &ps); err != nil {
 		t.Fatal(err)
 	}
-	err = gw.Close()
-	if err != nil {
-		t.Fatal(err)
+	if len(ps.Schemas) != 1 {
+		t.Fatalf("fixture has %d providers, want 1", len(ps.Schemas))
 	}
-	return compressedBytes.Bytes()
+	for _, s := range ps.Schemas {
+		b, err := schemabin.Encode(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	return nil
 }
 
 var randomSchemaJSON = `{
