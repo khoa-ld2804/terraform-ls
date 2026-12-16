@@ -1,3 +1,69 @@
+# terraform-ls, fast-completion fork
+
+Fork of [hashicorp/terraform-ls](https://github.com/hashicorp/terraform-ls)
+v0.39.1 (MPL-2.0), built as `0.39.1-fast.6`. Completion keeps up with typing
+on large repositories; everything not listed here is upstream. Three of the
+changes live in the
+[hcl-lang fork](https://github.com/khoa-ld2804/hcl-lang/tree/fuzzy-completion)
+(branch `fuzzy-completion`, opt-in switches that keep upstream's behaviour by
+default), which `go.mod` pulls in with a `replace`. The upstream README
+follows below.
+
+## What changed
+
+| | Upstream 0.39.1 | This fork |
+|---|---|---|
+| Work per keystroke | 12 jobs: re-parse, module metadata, schema, reference targets and origins, write-only attributes, 3 validations, registry lookup, variables | Re-parse of the edited file only; the full decode runs once, 300 ms after typing pauses (`internal/debounce`) |
+| Completion waits for | every queued job in the folder | the edited file's parse, once the folder has loaded the first time (`internal/langserver/handlers/complete.go`) |
+| Merged module schema (core + every provider) | rebuilt on every completion | built once per change of metadata or schemas (`internal/generation`) |
+| Module state updates | deep-copy every reference target and origin of the module, 3 times per keystroke (~8 MB of garbage) | copies share them; they are only ever replaced whole (`internal/features/modules/state/module_record.go`) |
+| Candidate list | first 100, marked incomplete, so the editor asks again on every keystroke | the whole list once, filtered by the editor (hcl-lang `decoder.MaxCandidates`) |
+| Name matching | exact prefix: `awssqs` finds nothing | starts with the first character, the rest in order: `awssqs` → `aws_sqs_queue`, `var.rgn` → `var.region` (hcl-lang `lang.FuzzyMatch`) |
+| Embedded provider schemas | `schema.json.gz`: a provider's whole JSON is parsed when a folder needs it (aws: 17 MB, 2,470 types) | `schema.bin`: an index plus one binary blob per type, decoded the first time a configuration uses that type, ~14x faster than JSON (`internal/schemas/schemabin`, hcl-lang `BodySchema.Load`) |
+| `go generate ./internal/schemas` | every official and partner provider (hundreds of provider binaries) | `TFLS_SCHEMA_PROVIDERS` limits it to the providers you use |
+
+## Measured
+
+Linux, a 531-file repository that uses 120 of the 2,470 aws types; an LSP
+client types a key every 80 ms and requests completion after each, 200
+keystrokes, 3 runs:
+
+| | Upstream 0.39.1 | This fork |
+|---|---|---|
+| Completion per keystroke (p50) | 148 ms | 1.7 ms |
+| CPU while typing | 181 % of a core | 6 % |
+| Peak memory while typing | 530 MB | 51 MB |
+| Opening the folder | 1.8 s CPU, 391 MB | 0.31 s CPU, 45 MB |
+
+The first completion inside a type not used before costs 1–3 ms more (12 ms
+for the largest, such as `aws_quicksight_analysis`). Completions match
+upstream for block types, `var.` / `local.`, resource references and provider
+fields; a new declaration appears after a typing pause; diagnostics are still
+published.
+
+## Build
+
+```sh
+TFLS_SCHEMA_PROVIDERS=hashicorp/aws,hashicorp/archive,hashicorp/local,hashicorp/tls,hashicorp/kubernetes,hashicorp/helm \
+  go generate ./internal/schemas
+go build -o terraform-ls .
+```
+
+Without the generate step the binary has no embedded provider schemas and
+provider fields only complete in folders that ran `terraform init`.
+
+## Following upstream
+
+On a new upstream release:
+
+1. Rebase the hcl-lang fork's `fuzzy-completion` branch onto the hcl-lang
+   commit the new release's `go.mod` pins.
+2. Rebase `fast-completion` onto the new tag and point the `replace` in
+   `go.mod` at the rebased hcl-lang commit.
+3. Regenerate the schemas, run `go test ./...`, build.
+
+---
+
 # Terraform Language Server
 
 The official [Terraform](https://www.terraform.io) language server (`terraform-ls`) maintained by [HashiCorp](https://www.hashicorp.com) provides IDE features to any [LSP](https://microsoft.github.io/language-server-protocol/)-compatible editor.
