@@ -104,6 +104,23 @@ func gen() error {
 		})
 	}
 
+	// KEY: the full official+partner set is hundreds of providers (many GB);
+	// TFLS_SCHEMA_PROVIDERS="hashicorp/aws,..." limits it to the ones in use.
+	if only := os.Getenv("TFLS_SCHEMA_PROVIDERS"); only != "" {
+		keep := make(map[string]bool)
+		for _, a := range strings.Split(only, ",") {
+			keep[strings.TrimSpace(a)] = true
+		}
+		filtered := providers[:0]
+		for _, p := range providers {
+			if p.Addr.Hostname == tfaddr.BuiltInProviderHost || keep[p.Addr.Namespace+"/"+p.Addr.Type] {
+				filtered = append(filtered, p)
+			}
+		}
+		providers = filtered
+		log.Printf("limited to %d providers by TFLS_SCHEMA_PROVIDERS", len(providers))
+	}
+
 	// find or install Terraform
 	log.Println("ensuring terraform is installed")
 	installDir, err := ioutil.TempDir("", "hcinstall")
