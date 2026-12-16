@@ -25,7 +25,15 @@ them (`internal/langserver/handlers/complete.go`).
    deep-copied all reference targets and origins of the module (3 updates
    per keystroke, ~8 MB of garbage); they are only ever replaced whole, so
    copies now share them.
-5. **Schema generator filter:** `TFLS_SCHEMA_PROVIDERS="hashicorp/aws,..."`
+5. **Whole candidate list, fuzzy matching:** upstream caps every list at
+   100, so `resource "` returned the first 100 aws types and the editor
+   re-asked on every keystroke with an exact prefix (`awssqs` found
+   nothing). The list is now complete (the editor filters it locally) and
+   names match as an in-order subsequence starting at the first character
+   (`awssqs` -> `aws_sqs_queue`). Uses the
+   [hcl-lang fork](https://github.com/khoa-ld2804/hcl-lang/tree/fuzzy-completion),
+   where both are opt-in switches.
+6. **Schema generator filter:** `TFLS_SCHEMA_PROVIDERS="hashicorp/aws,..."`
    limits `go generate ./internal/schemas` to the providers you use instead
    of every official and partner provider (hundreds of provider binaries).
 

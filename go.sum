@@ -118,8 +118,6 @@ github.com/hashicorp/golang-lru v0.5.4 h1:YDjusn29QI/Das2iO9M0BHnIbxPeyuCHsjMW+l
 github.com/hashicorp/golang-lru v0.5.4/go.mod h1:iADmTwqILo4mZ8BN3D2Q6+9jd8WM5uGBxy+E8yxSoD4=
 github.com/hashicorp/hc-install v0.10.0 h1:uIxUzTXNIm3O36cERJZikxUwbCacDUOhjZ9UKpm3oCQ=
 github.com/hashicorp/hc-install v0.10.0/go.mod h1:5kfh7dISJeGaGA1OuETooZsk6p9LVctKt3Hq5RM6oMU=
-github.com/hashicorp/hcl-lang v0.0.0-20260717051043-ecfa08c1a13f h1:Don4V2vlBX29ZUC9kDrCHUfaa+CM06rPNTSalZqLzl8=
-github.com/hashicorp/hcl-lang v0.0.0-20260717051043-ecfa08c1a13f/go.mod h1:OkTEmunboN9mt+N1V5ziKKPu7cm3oK3UGI8mPUWyx0I=
 github.com/hashicorp/hcl/v2 v2.25.0 h1:HmmQVYRny4MaBo4b20TjmL46wyuUxpnMWkPZ4+NTbWk=
 github.com/hashicorp/hcl/v2 v2.25.0/go.mod h1:vR+FKETxoZAmRlHgFfKmuqivj+C4Izm/c66XkmZ3r7M=
 github.com/hashicorp/terraform-exec v0.25.3 h1:Xr9DBt2LX4deJnahlbhw7N25MFPDMxzj/VzE7cdFBoc=
@@ -128,8 +126,6 @@ github.com/hashicorp/terraform-json v0.29.0 h1:ZggVL0YzGj5zdbafX4+rDcROM7EvVU0eX
 github.com/hashicorp/terraform-json v0.29.0/go.mod h1:PJIRf+Yzu5iLb52c/xYp1tUOL4jzMzfIAB5gvWWKIWE=
 github.com/hashicorp/terraform-registry-address v0.5.0 h1:FAlhWOLFgMvo/4f5DPhCTwRYfHYdF1DjiOtgxfGr4p0=
 github.com/hashicorp/terraform-registry-address v0.5.0/go.mod h1:wOJYCN60i/gSQGPCcGdamatjxn65EZBMFVt7c/Suzis=
-github.com/hashicorp/terraform-schema v0.0.0-20261028055228-840708b51d48 h1:fb7a6Qt1NcDo6NIdYP4FKNhZKjh5FEmMKRUzn18oe/A=
-github.com/hashicorp/terraform-schema v0.0.0-20261028055228-840708b51d48/go.mod h1:1MqlKGoj8bLVQ0w+H9tkqdDy9xc7K1em7skkGGWO1NY=
 github.com/hashicorp/terraform-schema v0.0.0-20261028060105-fc59ccdf4f6f h1:3BKimNG+kyOb3qOUSQ5VlgBvvviW2hlu9DHdiwlX9DI=
 github.com/hashicorp/terraform-schema v0.0.0-20261028060105-fc59ccdf4f6f/go.mod h1:1MqlKGoj8bLVQ0w+H9tkqdDy9xc7K1em7skkGGWO1NY=
 github.com/hashicorp/terraform-svchost v0.2.1 h1:ubvrTFw3Q7CsoEaX7V06PtCTKG3wu7GyyobAoN4eF3Q=
@@ -162,6 +158,8 @@ github.com/jinzhu/copier v0.4.0 h1:w3ciUoD19shMCRargcpm0cm91ytaBhDvuRpz1ODO/U8=
 github.com/jinzhu/copier v0.4.0/go.mod h1:DfbEm0FYsaqBcKcFuvmOZb218JkPGtvSHsKg8S8hyyg=
 github.com/kevinburke/ssh_config v1.2.0 h1:x584FjTGwHzMwvHx18PXxbBVzfnxogHaAReU4gf13a4=
 github.com/kevinburke/ssh_config v1.2.0/go.mod h1:CT57kijsi8u/K/BOFA39wgDQJ9CxiF4nAY/ojJ6r6mM=
+github.com/khoa-ld2804/hcl-lang v0.0.0-20261216024427-ca2d47c586cc h1:0Gd8aUF2idjWt21bIWsh98mGBJNDQdj036pJ5SAPiK8=
+github.com/khoa-ld2804/hcl-lang v0.0.0-20261216024427-ca2d47c586cc/go.mod h1:OkTEmunboN9mt+N1V5ziKKPu7cm3oK3UGI8mPUWyx0I=
 github.com/klauspost/cpuid/v2 v2.3.0 h1:S4CRMLnYUhGeDFDqkGriYKdfoFlDnMtqTiI/sFzhA9Y=
 github.com/klauspost/cpuid/v2 v2.3.0/go.mod h1:hqwkgyIinND0mEev00jJYCxPNVRVXFQeu1XKlok6oO0=
 github.com/kr/pretty v0.3.1 h1:flRD4NNwYAUpkphVc1HcthR4KEIFJ65n8Mw5qdRn3LE=
