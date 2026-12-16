@@ -5,6 +5,7 @@ package handlers
 
 import (
 	"context"
+	"sync"
 
 	lsctx "github.com/hashicorp/terraform-ls/internal/context"
 	ilsp "github.com/hashicorp/terraform-ls/internal/lsp"
@@ -25,11 +26,19 @@ func (svc *service) TextDocumentComplete(ctx context.Context, params lsp.Complet
 		return list, err
 	}
 
-	jobIds, err := svc.stateStore.JobStore.ListIncompleteJobsForDir(dh.Dir)
+	// KEY: until a folder has loaded once (schemas, references), wait for
+	// everything like upstream; after that only for the edited file's parse:
+	// references and schemas from the last typing pause are fresh enough.
+	listJobs := svc.stateStore.JobStore.ListIncompleteJobsForDir
+	if _, warm := warmDirs.Load(dh.Dir.URI); warm {
+		listJobs = svc.stateStore.JobStore.ListIncompleteParseJobsForDir
+	}
+	jobIds, err := listJobs(dh.Dir)
 	if err != nil {
 		return list, err
 	}
 	svc.stateStore.JobStore.WaitForJobs(ctx, jobIds...)
+	warmDirs.Store(dh.Dir.URI, true)
 
 	d, err := svc.decoderForDocument(ctx, doc)
 	if err != nil {
@@ -53,3 +62,6 @@ func (svc *service) TextDocumentComplete(ctx context.Context, params lsp.Complet
 	svc.logger.Printf("received candidates: %#v", candidates)
 	return ilsp.ToCompletionList(candidates, cc.TextDocument), err
 }
+
+// warmDirs: folders whose first full load finished (see TextDocumentComplete).
+var warmDirs sync.Map

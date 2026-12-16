@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -180,6 +181,26 @@ func (js *JobStore) ListIncompleteJobsForDir(dir document.DirHandle) (job.IDs, e
 		jobIDs = append(jobIDs, sj.ID)
 	}
 
+	return jobIDs, nil
+}
+
+// ListIncompleteParseJobsForDir is ListIncompleteJobsForDir limited to the
+// parse jobs (op types "OpTypeParse*"), the only ones a completion needs.
+func (js *JobStore) ListIncompleteParseJobsForDir(dir document.DirHandle) (job.IDs, error) {
+	jobIDs := make(job.IDs, 0)
+	txn := js.db.Txn(false)
+	for _, state := range []State{StateQueued, StateRunning} {
+		it, err := txn.Get(jobsTableName, "dir_state", dir, state)
+		if err != nil {
+			return jobIDs, fmt.Errorf("failed to find jobs for %q: %w", dir, err)
+		}
+		for obj := it.Next(); obj != nil; obj = it.Next() {
+			sj := obj.(*ScheduledJob)
+			if strings.HasPrefix(sj.Type, "OpTypeParse") {
+				jobIDs = append(jobIDs, sj.ID)
+			}
+		}
+	}
 	return jobIDs, nil
 }
 
