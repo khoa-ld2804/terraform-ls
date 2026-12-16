@@ -33,20 +33,14 @@ them (`internal/langserver/handlers/complete.go`).
    (`awssqs` -> `aws_sqs_queue`). Uses the
    [hcl-lang fork](https://github.com/khoa-ld2804/hcl-lang/tree/fuzzy-completion),
    where both are opt-in switches.
-6. **Leaner provider schemas:** every list/set-of-object attribute also got
-   a block schema for block syntax, including computed-only attributes that
-   can't be set at all (aws: 793 of 842, ~80 MB). The
-   [terraform-schema fork](https://github.com/khoa-ld2804/terraform-schema/tree/lean-schema)
-   skips those, and the schema store keeps the schema it is given instead
-   of a deep copy.
-7. **Provider schemas load per resource type:** `go generate` writes
+6. **Provider schemas load per resource type:** `go generate` writes
    `schema.bin` (`internal/schemas/schemabin`): an index of type names plus
    one compressed binary blob per resource type, ~14x faster to decode than
    JSON. Startup reads only the index; a type is decoded the first time a
    configuration uses it (+1–3 ms on that type's first completion, +12 ms
    for the largest). A 531-file repository uses 120 of 2,470 aws types.
    Uses hcl-lang's on-first-use bodies (`BodySchema.Load`).
-8. **Schema generator filter:** `TFLS_SCHEMA_PROVIDERS="hashicorp/aws,..."`
+7. **Schema generator filter:** `TFLS_SCHEMA_PROVIDERS="hashicorp/aws,..."`
    limits `go generate ./internal/schemas` to the providers you use instead
    of every official and partner provider (hundreds of provider binaries).
 

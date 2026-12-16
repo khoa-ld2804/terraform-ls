@@ -198,10 +198,9 @@ func (s *ProviderSchemaStore) AddPreloadedSchema(addr tfaddr.Provider, pv *versi
 		}
 	}
 
-	// KEY: the only caller builds this schema for the store and drops it,
-	// so the store can own it; a deep copy held two aws schemas in memory
-	// while loading.
-	ps.Schema = schema
+	schemaCopy := schema.Copy()
+
+	ps.Schema = schemaCopy
 
 	err = txn.Insert(s.tableName, ps)
 	if err != nil {
