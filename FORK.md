@@ -33,7 +33,13 @@ them (`internal/langserver/handlers/complete.go`).
    (`awssqs` -> `aws_sqs_queue`). Uses the
    [hcl-lang fork](https://github.com/khoa-ld2804/hcl-lang/tree/fuzzy-completion),
    where both are opt-in switches.
-6. **Schema generator filter:** `TFLS_SCHEMA_PROVIDERS="hashicorp/aws,..."`
+6. **Leaner provider schemas:** every list/set-of-object attribute also got
+   a block schema for block syntax, including computed-only attributes that
+   can't be set at all (aws: 793 of 842, ~80 MB). The
+   [terraform-schema fork](https://github.com/khoa-ld2804/terraform-schema/tree/lean-schema)
+   skips those, and the schema store keeps the schema it is given instead
+   of a deep copy.
+7. **Schema generator filter:** `TFLS_SCHEMA_PROVIDERS="hashicorp/aws,..."`
    limits `go generate ./internal/schemas` to the providers you use instead
    of every official and partner provider (hundreds of provider binaries).
 
@@ -45,9 +51,10 @@ after each, LSP client driving the server like an editor:
 | | per keystroke p50 / p95 | CPU while typing | peak memory |
 |---|---|---|---|
 | upstream 0.39.1 | 148 / 161 ms | 181 % of a core | 530 MB |
-| this fork | 1.7 / 2.0 ms | 5–6 % of a core | 390 MB |
+| this fork | 1.8 / 2.0 ms | 6 % of a core | 200 MB |
 
-200 keystrokes, 3 runs; garbage per keystroke ~8.4 MB -> ~5.3 MB.
+200 keystrokes, 3 runs. Live heap 161 -> 75 MB, garbage per keystroke
+~8.4 -> ~5.3 MB.
 
 Same completions as upstream for block types, `var.` / `local.`, resource
 references and provider fields, a new declaration appears after a pause,

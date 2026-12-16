@@ -114,3 +114,5 @@ require (
 )
 
 replace github.com/hashicorp/hcl-lang => github.com/khoa-ld2804/hcl-lang v0.0.0-20261216024427-ca2d47c586cc
+
+replace github.com/hashicorp/terraform-schema => github.com/khoa-ld2804/terraform-schema v0.0.0-20261216024851-f51986cf8465
