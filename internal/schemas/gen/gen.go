@@ -109,7 +109,8 @@ func gen() error {
 	if only := os.Getenv("TFLS_SCHEMA_PROVIDERS"); only != "" {
 		keep := make(map[string]bool)
 		for _, a := range strings.Split(only, ",") {
-			keep[strings.TrimSpace(a)] = true
+			// Provider addresses are lowercase (IBM/ode is ibm/ode).
+			keep[strings.ToLower(strings.TrimSpace(a))] = true
 		}
 		filtered := providers[:0]
 		for _, p := range providers {

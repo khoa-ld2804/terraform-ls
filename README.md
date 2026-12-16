@@ -1,13 +1,58 @@
 # terraform-ls, fast-completion fork
 
 Fork of [hashicorp/terraform-ls](https://github.com/hashicorp/terraform-ls)
-v0.39.1 (MPL-2.0), built as `0.39.1-fast.6`. Completion keeps up with typing
+v0.39.1 (MPL-2.0), built as `0.39.1-fast.7`. Completion keeps up with typing
 on large repositories; everything not listed here is upstream. Three of the
 changes live in the
 [hcl-lang fork](https://github.com/khoa-ld2804/hcl-lang/tree/fuzzy-completion)
 (branch `fuzzy-completion`, opt-in switches that keep upstream's behaviour by
 default), which `go.mod` pulls in with a `replace`. The upstream README
 follows below.
+
+## Install
+
+Prebuilt binaries for Linux, macOS, Windows, FreeBSD, OpenBSD and Solaris
+are on the [releases page](https://github.com/khoa-ld2804/terraform-ls/releases).
+They embed the schemas of 32 official providers (every `hashicorp/*`
+provider plus `ansible/aap`, `IBM/ode`, `IBM/turbonomic`, all versions
+released before 2026-12-05); other providers' fields complete in folders
+that ran `terraform init`.
+
+Linux, macOS, BSD, Solaris:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/khoa-ld2804/terraform-ls/fast-completion/install.sh | sh
+```
+
+Windows (PowerShell):
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/khoa-ld2804/terraform-ls/fast-completion/install.ps1 | iex"
+```
+
+The installer checks the archive's SHA-256 against the release's
+`SHA256SUMS` and installs `terraform-ls` to `~/.local/bin` (Windows:
+`%LOCALAPPDATA%\Programs\terraform-ls-fast`), adding it to your PATH. A
+`terraform-ls` already in that folder that isn't this fork is kept as
+`terraform-ls.before-fast`. `--version X` / `-Version X` installs a given
+release, `--bin-dir` / `-BinDir` another folder.
+
+Then:
+
+- Neovim (nvim-lspconfig `terraformls`), Helix and other editors that start
+  `terraform-ls serve` from PATH: restart the editor.
+- VS Code (HashiCorp Terraform extension): set
+  `"terraform.languageServer.path"` to the path the installer prints.
+
+Uninstall (removes only this fork's build and puts back a kept one):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/khoa-ld2804/terraform-ls/fast-completion/uninstall.sh | sh
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/khoa-ld2804/terraform-ls/fast-completion/uninstall.ps1 | iex"
+```
 
 ## What changed
 
@@ -51,6 +96,7 @@ go build -o terraform-ls .
 
 Without the generate step the binary has no embedded provider schemas and
 provider fields only complete in folders that ran `terraform init`.
+Release builds list the 32 providers named under Install.
 
 ## Following upstream
 
