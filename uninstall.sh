@@ -51,9 +51,13 @@ fi
 
 for rc in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.config/fish/config.fish"; do
     [ -f "$rc" ] && grep -Fq '>>> terraform-ls-fast path >>>' "$rc" || continue
-    awk '/^# >>> terraform-ls-fast path >>>$/ {skip = 1; next}
-         skip { if ($0 == "# <<< terraform-ls-fast path <<<") skip = 0; next }
-         {print}' "$rc" > "$rc.tfls-tmp" && mv "$rc.tfls-tmp" "$rc"
+    # Drops the block and the blank line install.sh put before it.
+    awk 'skip { if ($0 == "# <<< terraform-ls-fast path <<<") skip = 0; next }
+         $0 == "# >>> terraform-ls-fast path >>>" { skip = 1; blank = 0; next }
+         blank { print ""; blank = 0 }
+         $0 == "" { blank = 1; next }
+         { print }
+         END { if (blank) print "" }' "$rc" > "$rc.tfls-tmp" && mv "$rc.tfls-tmp" "$rc"
     say "removed the PATH lines from $rc"
 done
 say "done. Point VS Code's terraform.languageServer.path back if you set it."
