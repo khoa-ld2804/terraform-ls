@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/hashicorp/terraform-ls/internal/generation"
 	"log"
 	"strings"
 	"sync"
@@ -507,6 +508,13 @@ func (js *JobStore) FinishJob(id job.ID, jobErr error, deferredJobIds ...job.ID)
 
 	js.logger.Printf("JOBS: Finishing job %q: %q for %q (err = %s, deferredJobs: %q)",
 		sj.ID, sj.Type, sj.Dir, jobErr, deferredJobIds)
+
+	// KEY: a parse changes files, not schemas; any other job (metadata,
+	// schema, module calls, registry, ...) may change a module's merged
+	// schema, so cached ones must be rebuilt.
+	if !strings.HasPrefix(sj.Type, "OpTypeParse") {
+		generation.Bump()
+	}
 
 	err = js.removeJobFromDependsOn(txn, id)
 	if err != nil {
