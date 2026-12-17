@@ -87,6 +87,26 @@ upstream for block types, `var.` / `local.`, resource references and provider
 fields; a new declaration appears after a typing pause; diagnostics are still
 published.
 
+Other requests, same repository, one file of a stack that ran
+`terraform init`: each request sent right after a keystroke (30 keystrokes,
+80 ms apart), and with no edit pending (idle). Median, upstream 0.39.1 → this
+fork:
+
+| | After a keystroke | Idle |
+|---|---|---|
+| Hover | 192 → 3 ms | 6 → 0.3 ms |
+| Go to definition | 192 → 4 ms | 8 → 0.8 ms |
+| References | 214 → 4 ms | 36 → 0.8 ms |
+| Outline (document symbols) | 184 → 5 ms | 9 → 1.6 ms |
+| Semantic highlighting | 216 → 28 ms | 35 → 25 ms |
+| Signature help | 182 → 3 ms | 6 → 0.5 ms |
+| Formatting (runs `terraform fmt`) | 50 → 42 ms | 37 → 45 ms |
+
+CPU while typing drops from 115–170 % of a core to 9–12 % (39 % for
+highlighting). Right after a keystroke these answers come from the last full
+decode, which reruns after a 300 ms pause in typing, so references to a name
+you just typed appear once you pause.
+
 ## Build
 
 ```sh
