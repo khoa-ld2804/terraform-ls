@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-ls/internal/features/rootmodules/jobs"
 	"github.com/hashicorp/terraform-ls/internal/job"
 	"github.com/hashicorp/terraform-ls/internal/protocol"
+	"github.com/hashicorp/terraform-ls/internal/schemas"
 	"github.com/hashicorp/terraform-ls/internal/terraform/datadir"
 	"github.com/hashicorp/terraform-ls/internal/terraform/exec"
 	op "github.com/hashicorp/terraform-ls/internal/terraform/module/operation"
@@ -114,7 +115,7 @@ func (f *RootModulesFeature) didOpen(ctx context.Context, dir document.DirHandle
 		Dir: dir,
 		Func: func(ctx context.Context) error {
 			ctx = exec.WithExecutorFactory(ctx, f.tfExecFactory)
-			return jobs.ObtainSchema(ctx, f.Store, f.stateStore.ProviderSchemas, path)
+			return jobs.ObtainSchema(ctx, f.logger, schemas.FS, f.Store, f.stateStore.ProviderSchemas, path)
 		},
 		Type:      op.OpTypeObtainSchema.String(),
 		DependsOn: job.IDs{pSchemaVerId},
@@ -150,11 +151,21 @@ func (f *RootModulesFeature) pluginLockChange(ctx context.Context, dir document.
 	}
 	ids = append(ids, pSchemaVerId)
 
+	// KEY: a lock file change can touch every stack at once (git pull, init in a
+	// loop), so only open folders load schemas. Unknown makes didOpen load the rest.
+	isOpen, err := f.stateStore.DocumentStore.HasOpenDocuments(dir)
+	if err != nil {
+		return ids, err
+	}
+	if !isOpen {
+		return ids, f.Store.SetProviderSchemaState(path, op.OpStateUnknown)
+	}
+
 	pSchemaId, err := f.stateStore.JobStore.EnqueueJob(ctx, job.Job{
 		Dir: dir,
 		Func: func(ctx context.Context) error {
 			ctx = exec.WithExecutorFactory(ctx, f.tfExecFactory)
-			return jobs.ObtainSchema(ctx, f.Store, f.stateStore.ProviderSchemas, path)
+			return jobs.ObtainSchema(ctx, f.logger, schemas.FS, f.Store, f.stateStore.ProviderSchemas, path)
 		},
 		IgnoreState: true,
 		Type:        op.OpTypeObtainSchema.String(),

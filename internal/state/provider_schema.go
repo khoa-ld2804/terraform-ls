@@ -68,6 +68,12 @@ func (s *ProviderSchemaStore) UpdateProviderVersions(modPath string, pv map[tfad
 			ModulePath: modPath,
 		}
 
+		// schemas of versions no longer locked would still win the lookup
+		err := s.deleteOtherVersions(txn, pAddr, src, pVer)
+		if err != nil {
+			return err
+		}
+
 		obj, err := txn.First(s.tableName, "id_prefix", pAddr, src, pVer)
 		if err != nil {
 			return fmt.Errorf("unable to find provider schema: %w", err)
@@ -118,6 +124,29 @@ func (s *ProviderSchemaStore) UpdateProviderVersions(modPath string, pv map[tfad
 	}
 
 	txn.Commit()
+	return nil
+}
+
+func (s *ProviderSchemaStore) deleteOtherVersions(txn *memdb.Txn, addr tfaddr.Provider, src LocalSchemaSource, keep *version.Version) error {
+	it, err := txn.Get(s.tableName, "id_prefix", addr, src)
+	if err != nil {
+		return fmt.Errorf("unable to find provider schemas: %w", err)
+	}
+
+	// deleting while iterating is unsafe in memdb
+	var old []*ProviderSchema
+	for item := it.Next(); item != nil; item = it.Next() {
+		ps := item.(*ProviderSchema)
+		if ps.Version != nil && !ps.Version.Equal(keep) {
+			old = append(old, ps)
+		}
+	}
+	for _, ps := range old {
+		err := txn.Delete(s.tableName, ps)
+		if err != nil {
+			return fmt.Errorf("unable to delete provider schema: %w", err)
+		}
+	}
 	return nil
 }
 
@@ -327,9 +356,13 @@ func (s *ProviderSchemaStore) ProviderSchema(modPath string, addr tfaddr.Provide
 	}
 
 	schemas := make([]*ProviderSchema, 0)
+	var lockedVersion *version.Version
 	for item := it.Next(); item != nil; item = it.Next() {
 		ps, ok := item.(*ProviderSchema)
 		if ok {
+			if src, ok := ps.Source.(LocalSchemaSource); ok && src.ModulePath == modPath && ps.Version != nil {
+				lockedVersion = ps.Version
+			}
 			if ps.Schema == nil {
 				// Incomplete entry may be a result of provider version being
 				// sourced earlier where schema is yet to be sourced or sourcing failed.
@@ -391,6 +424,7 @@ func (s *ProviderSchemaStore) ProviderSchema(modPath string, addr tfaddr.Provide
 		// },
 		requiredModPath: modPath,
 		requiredVersion: vc,
+		lockedVersion:   lockedVersion,
 	}
 
 	sort.Stable(ss)
@@ -429,6 +463,8 @@ type sortableSchemas struct {
 	// lookupModule    ModuleLookupFunc
 	requiredModPath string
 	requiredVersion version.Constraints
+	// lockedVersion is the version in the module's own lock file, if any
+	lockedVersion *version.Version
 }
 
 func (ss sortableSchemas) Len() int {
@@ -471,7 +507,15 @@ func (ss sortableSchemas) rankBySource(src SchemaSource) int {
 }
 
 func (ss sortableSchemas) rankByVersionMatch(v *version.Version) int {
-	if v != nil && ss.requiredVersion.Check(v) {
+	if v == nil {
+		return 0
+	}
+	// KEY: outranks everything else, so a folder never gets the schema another
+	// folder loaded for a different version that also fits its constraints.
+	if ss.lockedVersion != nil && ss.lockedVersion.Equal(v) {
+		return 5
+	}
+	if ss.requiredVersion.Check(v) {
 		return 2
 	}
 

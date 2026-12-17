@@ -289,11 +289,11 @@ func TestParseProviderVersions_multipleVersions(t *testing.T) {
 		},
 	}))
 
-	err = ObtainSchema(ctx, rs, gs.ProviderSchemas, modPathFirst)
+	err = ObtainSchema(ctx, log.Default(), fstest.MapFS{}, rs, gs.ProviderSchemas, modPathFirst)
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = ObtainSchema(ctx, rs, gs.ProviderSchemas, modPathSecond)
+	err = ObtainSchema(ctx, log.Default(), fstest.MapFS{}, rs, gs.ProviderSchemas, modPathSecond)
 	if err != nil {
 		t.Fatal(err)
 	}

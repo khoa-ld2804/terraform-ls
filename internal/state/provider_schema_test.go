@@ -5,10 +5,13 @@ package state
 
 import (
 	"errors"
+	"maps"
+	"slices"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/hashicorp/go-version"
+	"github.com/hashicorp/hcl-lang/schema"
 	tfaddr "github.com/hashicorp/terraform-registry-address"
 	tfschema "github.com/hashicorp/terraform-schema/schema"
 )
@@ -210,4 +213,83 @@ func testVersion(t testOrBench, v string) *version.Version {
 		t.Fatal(err)
 	}
 	return ver
+}
+
+func schemaNamed(name string) *tfschema.ProviderSchema {
+	return &tfschema.ProviderSchema{
+		Provider: &schema.BodySchema{Attributes: map[string]*schema.AttributeSchema{name: {IsOptional: true}}},
+	}
+}
+
+func addLocal(t *testing.T, s *ProviderSchemaStore, modPath string, addr tfaddr.Provider, v, name string) {
+	t.Helper()
+	err := s.UpdateProviderVersions(modPath, map[tfaddr.Provider]*version.Version{addr: version.Must(version.NewVersion(v))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name == "" {
+		return
+	}
+	if err := s.AddLocalSchema(modPath, addr, schemaNamed(name)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func wantSchema(t *testing.T, s *ProviderSchemaStore, modPath string, addr tfaddr.Provider, want string) {
+	t.Helper()
+	ps, err := s.ProviderSchema(modPath, addr, version.MustConstraints(version.NewConstraint(">= 5.0")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := ps.Provider.Attributes[want]; !ok {
+		t.Fatalf("%s: got schema %v, want %q", modPath, slices.Collect(maps.Keys(ps.Provider.Attributes)), want)
+	}
+}
+
+// A folder locked to the embedded version must not get the schema another
+// folder loaded for a different version, even if that fits its constraints.
+func TestProviderSchema_lockedVersionWins(t *testing.T) {
+	gs, err := NewStateStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, aws := gs.ProviderSchemas, NewDefaultProvider("aws")
+
+	addLocal(t, s, "/w/old", aws, "5.1.0", "old")
+	addLocal(t, s, "/w/new", aws, "6.75.0", "")
+	err = s.AddPreloadedSchema(aws, version.Must(version.NewVersion("6.75.0")), schemaNamed("embedded"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	wantSchema(t, s, "/w/new", aws, "embedded")
+	wantSchema(t, s, "/w/old", aws, "old")
+}
+
+// An upgrade drops the old version's schema, and only in that folder.
+func TestUpdateProviderVersions_dropsOldVersion(t *testing.T) {
+	gs, err := NewStateStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, aws := gs.ProviderSchemas, NewDefaultProvider("aws")
+
+	addLocal(t, s, "/w/dev", aws, "5.1.0", "dev")
+	addLocal(t, s, "/w/dev2", aws, "5.1.0", "dev2")
+	addLocal(t, s, "/w/dev", aws, "5.2.0", "dev-upgraded")
+
+	wantSchema(t, s, "/w/dev", aws, "dev-upgraded")
+	wantSchema(t, s, "/w/dev2", aws, "dev2")
+
+	n := 0
+	it, err := s.ListSchemas()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for ps := it.Next(); ps != nil; ps = it.Next() {
+		n++
+	}
+	if n != 2 {
+		t.Fatalf("got %d schemas, want 2", n)
+	}
 }

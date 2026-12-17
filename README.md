@@ -1,7 +1,7 @@
 # terraform-ls, fast-completion fork
 
 Fork of [hashicorp/terraform-ls](https://github.com/hashicorp/terraform-ls)
-v0.39.1 (MPL-2.0), built as `0.39.1-fast.7`. Completion keeps up with typing
+v0.39.1 (MPL-2.0), built as `0.39.1-fast.8`. Completion keeps up with typing
 on large repositories; everything not listed here is upstream. Three of the
 changes live in the
 [hcl-lang fork](https://github.com/khoa-ld2804/hcl-lang/tree/fuzzy-completion)
@@ -65,6 +65,7 @@ powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/kho
 | Candidate list | first 100, marked incomplete, so the editor asks again on every keystroke | the whole list once, filtered by the editor (hcl-lang `decoder.MaxCandidates`) |
 | Name matching | exact prefix: `awssqs` finds nothing | starts with the first character, the rest in order: `awssqs` → `aws_sqs_queue`, `var.rgn` → `var.region` (hcl-lang `lang.FuzzyMatch`) |
 | Embedded provider schemas | `schema.json.gz`: a provider's whole JSON is parsed when a folder needs it (aws: 17 MB, 2,470 types) | `schema.bin`: an index plus one binary blob per type, decoded the first time a configuration uses that type, ~14x faster than JSON (`internal/schemas/schemabin`, hcl-lang `BodySchema.Load`) |
+| Folders that ran `terraform init` | each keeps its own full copy of every provider's schema (aws: ~200 MB), loaded even for closed folders when their lock file changes | only open folders load schemas; a provider locked at the embedded version uses the shared embedded schema, Terraform is asked only for other versions (`internal/features/rootmodules`) |
 | `go generate ./internal/schemas` | every official and partner provider (hundreds of provider binaries) | `TFLS_SCHEMA_PROVIDERS` limits it to the providers you use |
 
 ## Measured
